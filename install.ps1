@@ -5,30 +5,34 @@
   Optiuni:
       -ProjectDir "C:\Users\nume\Desktop\Proiecte_Inventor"   folderul unde se creeaza structura de proiect
       -Test                                                     ruleaza si exemplul (porneste Inventor)
+      -Auto                                                     raspunde "da" la toate intrebarile (pentru instalare facuta de Claude)
 #>
 param(
     [string]$ProjectDir = (Join-Path ([Environment]::GetFolderPath("Desktop")) "Proiecte_Inventor"),
-    [switch]$Test
+    [switch]$Test,
+    [switch]$Auto
 )
 $ErrorActionPreference = "Stop"
 $Kit = Split-Path -Parent $MyInvocation.MyCommand.Path
 function Ok($m)   { Write-Host "  [OK]   $m" -ForegroundColor Green }
 function Warn($m) { Write-Host "  [!]    $m" -ForegroundColor Yellow }
 function Step($m) { Write-Host "`n== $m" -ForegroundColor Cyan }
-function Ask($q)  { (Read-Host "$q (d/n)") -match '^(d|da|y|yes)$' }
+function Ask($q)  { if ($Auto) { Write-Host "  $q -> da (Auto)"; return $true }; (Read-Host "$q (d/n)") -match '^(d|da|y|yes)$' }
+function RefreshPath { $env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User") }
+function HasPython { $p = Get-Command python -ErrorAction SilentlyContinue; return ($p -and -not ($p.Source -like "*WindowsApps*")) }
 
 Step "1. Autodesk Inventor"
 $inv = Get-ChildItem "C:\Program Files\Autodesk" -Directory -Filter "Inventor 20*" -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
 if ($inv) { Ok "$($inv.Name) gasit in $($inv.FullName)" } else { Warn "Inventor nu a fost gasit. Instaleaza Autodesk Inventor (2025 sau mai nou) si porneste-l o data." }
 
 Step "2. Python"
-$py = Get-Command python -ErrorAction SilentlyContinue
-if ($py -and -not ($py.Source -like "*WindowsApps*")) { Ok (& python --version) }
+if (HasPython) { Ok (& python --version) }
 else {
     Warn "Python nu e instalat."
     if ((Get-Command winget -ErrorAction SilentlyContinue) -and (Ask "Instalez Python 3.13 cu winget?")) {
         winget install -e --id Python.Python.3.13 --accept-package-agreements --accept-source-agreements
-        Warn "Inchide si redeschide PowerShell, apoi ruleaza din nou install.ps1."; exit 1
+        RefreshPath
+        if (HasPython) { Ok (& python --version) } else { Warn "Python instalat, dar nu apare in PATH. Redeschide PowerShell si ruleaza din nou install.ps1."; exit 1 }
     } else { Warn "Instaleaza Python de pe https://www.python.org (bifeaza 'Add Python to PATH') si ruleaza din nou."; exit 1 }
 }
 
@@ -46,7 +50,7 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
     if (-not (& git config --global user.email)) { Warn "Seteaza-ti identitatea:  git config --global user.name ""Nume""  si  git config --global user.email ""email""" }
 } else {
     Warn "Git nu e instalat (recomandat pentru istoric si GitHub)."
-    if ((Get-Command winget -ErrorAction SilentlyContinue) -and (Ask "Instalez Git cu winget?")) { winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements }
+    if ((Get-Command winget -ErrorAction SilentlyContinue) -and (Ask "Instalez Git cu winget?")) { winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements; RefreshPath }
 }
 
 Step "5. Structura de proiect"

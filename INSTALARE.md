@@ -2,6 +2,13 @@
 
 Kitul pregătește un calculator nou ca să lucrezi în Autodesk Inventor împreună cu Claude, cu orice cont Claude.
 
+## Varianta automată: lasă-l pe Claude să instaleze
+
+1. Instalează aplicația Claude pentru desktop (https://claude.ai/download), autentifică-te și instalează extensia **Windows-MCP** (din directorul de extensii al aplicației), ca să poată rula comenzi pe calculator.
+2. Trimite-i lui Claude comanda din [`kit/COMANDA_CLAUDE.md`](kit/COMANDA_CLAUDE.md). El descarcă repository-ul, rulează `install.ps1 -Auto -Test` și îți spune ce mai ai de făcut (încărcarea skill-ului și adăugarea folderului).
+
+## Varianta manuală
+
 ## 1. Descarcă repository-ul
 
 Cu Git:
@@ -21,6 +28,7 @@ Scriptul verifică Inventor, Python și Git (le poate instala cu `winget`, dacă
 
 Opțiuni:
 - `-ProjectDir "D:\Proiecte\Nume"` – alt folder de proiect;
+- `-Auto` – răspunde „da” la toate întrebările (folosit de Claude);
 - `-Test` – rulează și exemplul: creează în Inventor o placă de tablă și exportă DXF-ul.
 
 ## 3. Configurează Claude
@@ -37,6 +45,7 @@ Detalii: [`lucru-cu-claude/`](lucru-cu-claude/README.md).
 | Element | Rol |
 |---|---|
 | `install.ps1` | Instalare și structură de proiect |
+| `kit/COMANDA_CLAUDE.md` | Comanda de trimis lui Claude pentru instalare automată |
 | `kit/proiectare-inventor.skill` | Skill Claude, gata de încărcat |
 | `kit/skill/proiectare-inventor/` | Sursa skill-ului (instrucțiuni, bibliotecă, referințe) |
 | `lucru-cu-claude/exemple/` | Biblioteca Python pentru Inventor + exemplu |
