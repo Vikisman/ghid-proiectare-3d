@@ -1,0 +1,1 @@
+Imagini folosite în capitole.

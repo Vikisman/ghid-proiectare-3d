@@ -1,0 +1,81 @@
+﻿<#
+  Kit "Proiectare 3D cu Inventor + Claude" - instalare pe un calculator nou.
+  Rulare (PowerShell, in folderul repository-ului):
+      powershell -ExecutionPolicy Bypass -File .\install.ps1
+  Optiuni:
+      -ProjectDir "C:\Users\nume\Desktop\Proiecte_Inventor"   folderul unde se creeaza structura de proiect
+      -Test                                                     ruleaza si exemplul (porneste Inventor)
+#>
+param(
+    [string]$ProjectDir = (Join-Path ([Environment]::GetFolderPath("Desktop")) "Proiecte_Inventor"),
+    [switch]$Test
+)
+$ErrorActionPreference = "Stop"
+$Kit = Split-Path -Parent $MyInvocation.MyCommand.Path
+function Ok($m)   { Write-Host "  [OK]   $m" -ForegroundColor Green }
+function Warn($m) { Write-Host "  [!]    $m" -ForegroundColor Yellow }
+function Step($m) { Write-Host "`n== $m" -ForegroundColor Cyan }
+function Ask($q)  { (Read-Host "$q (d/n)") -match '^(d|da|y|yes)$' }
+
+Step "1. Autodesk Inventor"
+$inv = Get-ChildItem "C:\Program Files\Autodesk" -Directory -Filter "Inventor 20*" -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
+if ($inv) { Ok "$($inv.Name) gasit in $($inv.FullName)" } else { Warn "Inventor nu a fost gasit. Instaleaza Autodesk Inventor (2025 sau mai nou) si porneste-l o data." }
+
+Step "2. Python"
+$py = Get-Command python -ErrorAction SilentlyContinue
+if ($py -and -not ($py.Source -like "*WindowsApps*")) { Ok (& python --version) }
+else {
+    Warn "Python nu e instalat."
+    if ((Get-Command winget -ErrorAction SilentlyContinue) -and (Ask "Instalez Python 3.13 cu winget?")) {
+        winget install -e --id Python.Python.3.13 --accept-package-agreements --accept-source-agreements
+        Warn "Inchide si redeschide PowerShell, apoi ruleaza din nou install.ps1."; exit 1
+    } else { Warn "Instaleaza Python de pe https://www.python.org (bifeaza 'Add Python to PATH') si ruleaza din nou."; exit 1 }
+}
+
+Step "3. Biblioteci Python"
+& python -m pip install --upgrade pywin32 | Out-Null
+& python -c "import win32com.client" 2>$null
+if ($LASTEXITCODE -eq 0) { Ok "pywin32 instalat" } else { Warn "pywin32 nu s-a putut instala"; exit 1 }
+if (Ask "Instalez si bibliotecile optionale (pillow, openpyxl, pypdf) pentru imagini, Excel si PDF?") {
+    & python -m pip install --upgrade pillow openpyxl pypdf | Out-Null; Ok "pillow, openpyxl, pypdf instalate"
+}
+
+Step "4. Git"
+if (Get-Command git -ErrorAction SilentlyContinue) {
+    Ok (& git --version)
+    if (-not (& git config --global user.email)) { Warn "Seteaza-ti identitatea:  git config --global user.name ""Nume""  si  git config --global user.email ""email""" }
+} else {
+    Warn "Git nu e instalat (recomandat pentru istoric si GitHub)."
+    if ((Get-Command winget -ErrorAction SilentlyContinue) -and (Ask "Instalez Git cu winget?")) { winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements }
+}
+
+Step "5. Structura de proiect"
+foreach ($d in "_scripts","Piese","Ansambluri","Achizitionate","Desene\PDF","Documentatie") {
+    New-Item -ItemType Directory -Force -Path (Join-Path $ProjectDir $d) | Out-Null
+}
+Copy-Item (Join-Path $Kit "lucru-cu-claude\exemple\inventor_lib.py")   (Join-Path $ProjectDir "_scripts") -Force
+Copy-Item (Join-Path $Kit "lucru-cu-claude\exemple\exemplu_placa.py")  (Join-Path $ProjectDir "_scripts") -Force
+Ok "Creat: $ProjectDir (cu _scripts\inventor_lib.py si exemplu_placa.py)"
+
+if ($Test) {
+    Step "6. Test (porneste Inventor daca e inchis, dureaza ~1-2 minute)"
+    Push-Location (Join-Path $ProjectDir "_scripts")
+    $env:PYTHONIOENCODING = "utf-8"
+    & python exemplu_placa.py
+    Pop-Location
+}
+
+Step "Urmatorii pasi in Claude"
+Write-Host @"
+  1. Instaleaza aplicatia Claude pentru desktop (https://claude.ai/download) si autentifica-te.
+  2. In aplicatia desktop, la extensii, instaleaza 'Windows-MCP'
+     (sau manual: https://github.com/CursorTouch/Windows-MCP).
+  3. Adauga folderul de proiect in Claude ('Add folder'):
+         $ProjectDir
+  4. Incarca skill-ul in contul tau Claude (la Skills / Capabilities, 'Upload skill'):
+         $(Join-Path $Kit 'kit\proiectare-inventor.skill')
+  5. Optional: activeaza 'Computer use' in setarile aplicatiei desktop.
+  6. Scrie-i lui Claude, de exemplu:
+         'Ruleaza _scripts\exemplu_placa.py din folderul de proiect si arata-mi rezultatul.'
+  Detalii: lucru-cu-claude\README.md
+"@

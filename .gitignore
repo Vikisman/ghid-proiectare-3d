@@ -1,0 +1,15 @@
+# fisiere temporare
+*.tmp
+~$*
+Thumbs.db
+desktop.ini
+.DS_Store
+# fisiere Inventor (nu fac parte din ghid)
+*.ipt
+*.iam
+*.idw
+*.ipn
+OldVersions/
+# Python
+__pycache__/
+*.pyc
