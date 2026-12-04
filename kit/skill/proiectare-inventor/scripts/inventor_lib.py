@@ -53,6 +53,9 @@ FRONT, TOP, RIGHT, ISO_TOP_RIGHT = 10764, 10754, 10755, 10759             # View
 HIDDEN, HIDDEN_REMOVED, SHADED, FROM_BASE = 32257, 32258, 32259, 32260     # DrawingViewStyleEnum
 BOM_STRUCTURED, BOM_PARTS_ONLY = 62466, 62467                             # BOMViewTypeEnum
 BOM_NORMAL, BOM_PURCHASED = 51970, 51973                                  # BOMStructureEnum
+LINE_SEG, CIRCLE, ARC = 5123, 5124, 5125                                 # CurveTypeEnum
+DIM_H, DIM_V = 60162, 60163                                              # DimensionTypeEnum
+CENTER_PT = 57860                                                        # PointIntentEnum
 
 
 def new_part(sheet_metal=False, thickness_mm=None):
@@ -249,6 +252,176 @@ def add_views(sheet, model_doc, scale=None, iso=True, style=HIDDEN_REMOVED):
         v["iso"] = D(sheet.DrawingViews.AddProjectedView(
             v["front"], P(x0 + scale * (dx + dz) / 2 + gap + scale * max(dx, dz), y0 - scale * (dy + dz) / 2 - gap), SHADED))
     return v
+
+
+def _view_axes(view):
+    """Direcția de privire și axele foii (dreapta, sus) ale unei vederi, în coordonatele modelului."""
+    cam = D(view.Camera)
+    e, t, u = D(cam.Eye), D(cam.Target), D(cam.UpVector)
+    vd = (t.X - e.X, t.Y - e.Y, t.Z - e.Z)
+    n = math.sqrt(sum(c * c for c in vd)) or 1.0
+    vd = tuple(c / n for c in vd)
+    up = (u.X, u.Y, u.Z)
+    right = (vd[1] * up[2] - vd[2] * up[1], vd[2] * up[0] - vd[0] * up[2], vd[0] * up[1] - vd[1] * up[0])
+    return vd, right, up
+
+
+def _view_curves(view):
+    """Muchiile vizibile ale unei vederi: linii orizontale, linii verticale, cercuri văzute ca cercuri
+    (coordonate pe foaie, cm). Un cerc văzut din lateral apare ca linie și e tratat ca linie."""
+    hl, vl, circles = [], [], []
+    try:
+        vd, right, up = _view_axes(view)
+    except Exception:
+        vd = None
+    dot = lambda a, b: a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    dcs = D(view.DrawingCurves)
+    for i in range(1, dcs.Count + 1):
+        dc = D(dcs.Item(i))
+        t = dc.CurveType
+        if t == LINE_SEG:
+            a, b = D(dc.StartPoint), D(dc.EndPoint)
+            if abs(a.Y - b.Y) < 1e-4:
+                hl.append((a.Y, dc))
+            elif abs(a.X - b.X) < 1e-4:
+                vl.append((a.X, dc))
+        elif t == CIRCLE:
+            c = D(dc.CenterPoint)
+            try:
+                g = D(D(dc.ModelGeometry).Geometry)
+                r = g.Radius                                       # raza reală, cm
+                nv = D(g.Normal)
+                nrm = (nv.X, nv.Y, nv.Z)
+            except Exception:
+                continue
+            if vd is None or abs(dot(nrm, vd)) > 0.99:
+                circles.append((c.X, c.Y, r, dc))                  # se vede ca cerc
+            elif abs(dot(nrm, vd)) < 0.01:                         # se vede ca linie
+                if abs(dot(nrm, up)) > abs(dot(nrm, right)):
+                    hl.append((c.Y, dc))
+                else:
+                    vl.append((c.X, dc))
+    return hl, vl, circles
+
+
+def _nice_precision(dim):
+    """Fără zecimale inutile: 140 în loc de 140,00; 79,9 în loc de 79,90."""
+    v = round(dim.ModelValue * 10, 2)
+    prec = 0 if abs(v - round(v)) < 0.005 else (1 if abs(v * 10 - round(v * 10)) < 0.05 else 2)
+    try:
+        dim.Precision = prec
+    except Exception:
+        pass
+
+
+def add_dimensions(sheet, view, overall="xy", holes=True, done=None, gap=0.8):
+    """Cotează automat o vedere: cotele de gabarit, diametrele găurilor (n× pentru găuri identice),
+    pozițiile găurilor și semnele de centru.
+
+    overall: "x" = lățimea, "y" = înălțimea vederii (pe foaie); "" = fără gabarit.
+    done: set comun pentru toate vederile unui desen, ca un diametru să nu fie cotat de două ori.
+    Întoarce lista cotelor adăugate: (tip, valoare în mm).
+    Nu cotează: raze de racordare, teșituri, găuri oarbe (adâncime), toleranțe. Verifică desenul ca imagine.
+    """
+    done = set() if done is None else done
+    gd = D(D(sheet.DrawingDimensions).GeneralDimensions)
+    cmk = D(sheet.Centermarks)
+    P = tg.CreatePoint2d
+    gi = lambda dc: D(sheet.CreateGeometryIntent(dc))
+    gc = lambda dc: D(sheet.CreateGeometryIntent(dc, CENTER_PT))
+    hl, vl, circles = _view_curves(view)
+    top, left = view.Top, view.Left
+    bottom, right = top - view.Height, left + view.Width
+    cx_view, cy_view = left + view.Width / 2, bottom + view.Height / 2
+    eps = 1e-3
+    out = []
+    labels = []                                      # unde sunt deja texte de diametru
+    stack_top, stack_left = [0], [0]                 # câte rânduri de cote sunt deja deasupra / în stânga
+
+    def above():
+        stack_top[0] += 1
+        return top + gap * stack_top[0] + 0.2
+
+    def leftside():
+        stack_left[0] += 1
+        return left - gap * stack_left[0] - 0.2
+
+    def linear(pt, i1, i2, kind, label):
+        d = D(gd.AddLinear(pt, i1, i2, kind))
+        _nice_precision(d)
+        out.append((label, round(d.ModelValue * 10, 2)))
+        return d
+
+    def label_point(x, y, rs):
+        """Alege direcția textului de diametru cu cel mai mult loc liber (departe de alte cercuri și texte)."""
+        best, best_score = None, -1e9
+        for deg in (15, 30, 45, 60, 75, 195, 210, 225, 240, 255):   # textul se rotește după linia de indicație: doar direcții în care se citește normal
+            a = math.radians(deg)
+            px, py = x + (rs + 1.2) * math.cos(a), y + (rs + 1.2) * math.sin(a)
+            d_circ = min([abs(math.hypot(px - cx, py - cy) - cr * view.Scale) for cx, cy, cr, _ in circles] or [9])
+            d_lab = min([math.hypot(px - lx, py - ly) for lx, ly in labels] or [9])
+            outside = not (left <= px <= right and bottom <= py <= top)
+            score = min(d_circ, d_lab / 2) + (0.6 if outside else 0) + 0.05 * math.sin(a)
+            if score > best_score:
+                best, best_score = (px, py), score
+        labels.append(best)
+        return P(*best)
+
+    xmin = min(vl, key=lambda t: t[0]) if vl else None
+    xmax = max(vl, key=lambda t: t[0]) if vl else None
+    ymin = min(hl, key=lambda t: t[0]) if hl else None
+    ymax = max(hl, key=lambda t: t[0]) if hl else None
+
+    if holes and circles:
+        groups = {}
+        for c in circles:
+            groups.setdefault(round(c[2], 4), []).append(c)
+        for r, grp in sorted(groups.items(), key=lambda kv: kv[0]):
+            for x, y, _, dc in grp:
+                try:
+                    cmk.Add(gi(dc))
+                except Exception:
+                    pass
+            n = len(grp)
+            key = ("D", r)
+            if key not in done:
+                done.add(key)
+                x, y, _, dc = max(grp, key=lambda c: c[0] + c[1])          # gaura din dreapta-sus
+                d = D(gd.AddDiameter(label_point(x, y, r * view.Scale), gi(dc)))
+                _nice_precision(d)
+                if n > 1:
+                    t = D(d.Text)
+                    t.FormattedText = f"{n}× " + t.FormattedText
+                out.append(("diametru" + (f" {n}×" if n > 1 else ""), round(2 * r * 10, 2)))
+            if n > 1:                                                   # distanța dintre găurile extreme
+                gx = sorted(grp, key=lambda c: c[0])
+                gy = sorted(grp, key=lambda c: c[1])
+                if gx[-1][0] - gx[0][0] > eps:
+                    linear(P((gx[0][0] + gx[-1][0]) / 2, above()), gc(gx[0][3]), gc(gx[-1][3]), DIM_H, "pas găuri X")
+                if gy[-1][1] - gy[0][1] > eps:
+                    linear(P(leftside(), (gy[0][1] + gy[-1][1]) / 2), gc(gy[0][3]), gc(gy[-1][3]), DIM_V, "pas găuri Y")
+            else:                                                       # o gaură în afara axei de simetrie
+                x, y, _, dc = grp[0]
+                if abs(x - cx_view) > eps and xmin:
+                    linear(P((xmin[0] + x) / 2, above()), gi(xmin[1]), gc(dc), DIM_H, "poziție gaură X")
+                if abs(y - cy_view) > eps and ymin:
+                    linear(P(leftside(), (ymin[0] + y) / 2), gi(ymin[1]), gc(dc), DIM_V, "poziție gaură Y")
+
+    if "x" in overall and xmin and xmax and xmax[0] - xmin[0] > eps:
+        linear(P((xmin[0] + xmax[0]) / 2, above()), gi(xmin[1]), gi(xmax[1]), DIM_H, "gabarit X")
+    if "y" in overall and ymin and ymax and ymax[0] - ymin[0] > eps:
+        linear(P(leftside(), (ymin[0] + ymax[0]) / 2), gi(ymin[1]), gi(ymax[1]), DIM_V, "gabarit Y")
+    return out
+
+
+def dimension_views(sheet, views):
+    """Cotează vederile făcute de add_views, fără să repete cotele: în vederea din față lățimea și
+    înălțimea, în vederea de dedesubt adâncimea (proiecție europeană), iar diametrele o singură dată."""
+    done = set()
+    out = add_dimensions(sheet, views["front"], "xy", done=done)
+    out += add_dimensions(sheet, views["below"], "y", done=done)
+    out += add_dimensions(sheet, views["side"], "", done=done)
+    return out
 
 
 def add_parts_list(sheet, view):

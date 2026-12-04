@@ -11,7 +11,7 @@ Lucrezi pe calculatorul utilizatorului (Windows) prin comenzi PowerShell și fi�
 
 1. Află folderul proiectului și structura lui. Dacă nu există, propune-o:
    `_scripts/` (scripturi + log-uri), `Piese/`, `Ansambluri/`, `Achizitionate/`, `Desene/` (+ `PDF/`), `Documentatie/` (pe revizii).
-2. Copiază `scripts/inventor_lib.py` din acest skill în `_scripts/` dacă nu e deja acolo și construiește peste el. Biblioteca se conectează la Inventor (îl pornește dacă e închis), găsește singură șabloanele metrice și are funcții pentru piese, tablă, material, ansambluri (`place`), interferențe (`interferences`), desene (`new_drawing`, `add_views`, `add_parts_list`), export DXF/PDF, `pdf_to_png` și BOM în Excel (`export_bom_xlsx`). `scripts/exemplu_ansamblu.py` arată tot lanțul și e testat.
+2. Copiază `scripts/inventor_lib.py` din acest skill în `_scripts/` dacă nu e deja acolo și construiește peste el. Biblioteca se conectează la Inventor (îl pornește dacă e închis), găsește singură șabloanele metrice și are funcții pentru piese, tablă, material, ansambluri (`place`), interferențe (`interferences`), desene (`new_drawing`, `add_views`, `dimension_views`, `add_parts_list`), export DXF/PDF, `pdf_to_png` și BOM în Excel (`export_bom_xlsx`). `scripts/exemplu_ansamblu.py` arată tot lanțul și e testat.
 3. Întreabă de limitele atelierului dacă nu le știi: laser (foaie și grosime maximă), abkant, ce se face la strung / freză și ce se cumpără. Ele decid cum împarți piesele.
 4. Reține regulile utilizatorului din conversație (de ex. „nu exporta DXF până la final”, „nu atinge proiectul X”) și respectă-le până le schimbă el.
 
@@ -37,7 +37,7 @@ Lucrezi pe calculatorul utilizatorului (Windows) prin comenzi PowerShell și fi�
 ## 4. Desene de execuție
 
 - Șablonul `ISO.idw`. Vederi: bază + proiectate (`add_views`), secțiuni pentru interior, detalii pentru canale mici. La ansambluri, `add_parts_list` pune lista de piese din BOM.
-- `add_views` nu pune cote: cotele le adaugi tu, separat, după regulile de mai jos.
+- `dimension_views(sheet, views)` cotează automat: gabarit, diametre (n× pentru găuri identice), distanța dintre găurile extreme, poziția găurilor singure, semne de centru. Nu pune raze, teșituri, adâncimi, filete, toleranțe sau rugozități: pe acestea le adaugi separat, după regulile de mai jos, cu `GeneralDimensions` din API. Verifică întotdeauna ce a ieșit (cotele întoarse de funcție și PDF-ul ca imagine): o cotă automată e corectă ca valoare, dar poate să nu fie cota funcțională de care are nevoie atelierul.
 - Cotează după fabricație și funcție, nu după cum ai modelat. Regulile complete: `references/cotare.md`. Toleranțe, ajustaje, rugozitate: `references/tolerante.md`.
 - Piese strunjite: diametre cu toleranță pe secțiune, canale de pană și inele elastice complet cotate (`references/piese_strunjite.md`). Notează „se prelucrează după sudare” unde e cazul.
 - **După export, verifică fiecare PDF ca imagine** (`pdf_to_png` din bibliotecă, cu PyMuPDF, pe calculatorul utilizatorului; apoi te uiți la fiecare PNG). Plasarea automată suprapune uneori texte sau ia cote de pe muchia greșită; corectează și exportă din nou.

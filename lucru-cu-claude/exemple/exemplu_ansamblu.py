@@ -1,4 +1,4 @@
-"""Exemplu complet: 2 piese -> ansamblu -> verificare interferențe -> desene IDW -> PDF + PNG -> BOM în Excel.
+"""Exemplu complet: 2 piese -> ansamblu -> verificare interferențe -> desene IDW cotate -> PDF + PNG -> BOM în Excel.
 
 Rulează:  python exemplu_ansamblu.py [folder_rezultate]
 Implicit fișierele se salvează în %TEMP%\\exemplu_ansamblu\\. Durează 1–3 minute.
@@ -86,14 +86,22 @@ try:
     wrong.Delete()
     asm.Save()
 
-    # 4. Desen de execuție pentru bucșă: față + proiecții + izometrică
-    dwg, sheet = new_drawing()
-    docs.append(dwg)
-    v = add_views(sheet, bush)
-    say(f"Desen bucșă: foaie {sheet.Width * 10:.0f}×{sheet.Height * 10:.0f} mm, scara {v['scale']}")
-    save_as(dwg, os.path.join(out, "Desene", "EX-02_Bucsa.idw"))
-    pdf1 = os.path.join(out, "Desene", "PDF", "EX-02_Bucsa.pdf")
-    export_pdf(dwg, pdf1)
+    # 4. Desene de execuție cotate automat: față + proiecții + izometrică
+    pdfs = []
+    expected = {"EX-01": {("gabarit X", 140.0), ("gabarit Y", 140.0), ("gabarit Y", 15.0), ("diametru", 80.0),
+                          ("diametru 4×", 9.0), ("pas găuri X", 70.71), ("pas găuri Y", 70.71)},
+                "EX-02": {("diametru", 79.9), ("diametru", 40.0), ("gabarit Y", 40.0)}}
+    for model, code, name in ((plate, "EX-01", "EX-01_Placa"), (bush, "EX-02", "EX-02_Bucsa")):
+        dwg, sheet = new_drawing()
+        docs.append(dwg)
+        v = add_views(sheet, model)
+        dims = dimension_views(sheet, v)
+        say(f"Desen {name}: foaie {sheet.Width * 10:.0f}×{sheet.Height * 10:.0f} mm, scara {v['scale']}, cote {dims}")
+        check(set(dims) == expected[code], f"cotele desenului {code} sunt cele așteptate")
+        save_as(dwg, os.path.join(out, "Desene", name + ".idw"))
+        pdf = os.path.join(out, "Desene", "PDF", name + ".pdf")
+        export_pdf(dwg, pdf)
+        pdfs.append(pdf)
 
     # 5. Desen de ansamblu cu listă de piese
     dwg2, sheet2 = new_drawing()
@@ -103,8 +111,9 @@ try:
     save_as(dwg2, os.path.join(out, "Desene", "EX-10_Ansamblu.idw"))
     pdf2 = os.path.join(out, "Desene", "PDF", "EX-10_Ansamblu.pdf")
     export_pdf(dwg2, pdf2)
+    pdfs.append(pdf2)
 
-    for pdf in (pdf1, pdf2):
+    for pdf in pdfs:
         check(os.path.isfile(pdf) and os.path.getsize(pdf) > 10000, f"PDF exportat: {os.path.basename(pdf)}")
         for png in pdf_to_png(pdf):
             say(f"  PNG de verificat: {png}")
