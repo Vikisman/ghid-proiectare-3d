@@ -20,7 +20,7 @@
 7. **Leagă calculatorul și dă-i lui Claude folderul proiectului**: în aplicația desktop, adaugă folderul (de ex. `Desktop\PROIECTE\NumeProiect`). Claude poate lucra doar în folderele adăugate.
 8. **Computer use** (opțional): activează-l din setările aplicației desktop, dacă vrei ca Claude să vadă ecranul.
 9. **Skill-ul Claude**: încarcă `kit/proiectare-inventor.skill` în contul tău Claude (la Skills). Așa Claude știe din prima cum să lucreze cu Inventor.
-10. **Test complet**: cere-i lui Claude să ruleze `exemple/exemplu_placa.py` din acest folder. Trebuie să apară în Inventor o placă cu gaură și un fișier DXF.
+10. **Test complet**: cere-i lui Claude să ruleze `exemple/exemplu_ansamblu.py` din acest folder. Creează două piese, un ansamblu, desene PDF și un BOM în Excel, apoi scrie „TEST OK”. Pentru un test rapid, `exemple/exemplu_placa.py` face doar o placă cu DXF.
 
 ## Securitate
 

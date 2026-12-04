@@ -11,7 +11,7 @@ Lucrezi pe calculatorul utilizatorului (Windows) prin comenzi PowerShell și fi�
 
 1. Află folderul proiectului și structura lui. Dacă nu există, propune-o:
    `_scripts/` (scripturi + log-uri), `Piese/`, `Ansambluri/`, `Achizitionate/`, `Desene/` (+ `PDF/`), `Documentatie/` (pe revizii).
-2. Copiază `scripts/inventor_lib.py` din acest skill în `_scripts/` dacă nu e deja acolo și construiește peste el. Biblioteca se conectează la Inventor (îl pornește dacă e închis) și are funcții pentru piese, tablă, extrudare, material, export DXF și PDF.
+2. Copiază `scripts/inventor_lib.py` din acest skill în `_scripts/` dacă nu e deja acolo și construiește peste el. Biblioteca se conectează la Inventor (îl pornește dacă e închis), găsește singură șabloanele metrice și are funcții pentru piese, tablă, material, ansambluri (`place`), interferențe (`interferences`), desene (`new_drawing`, `add_views`, `add_parts_list`), export DXF/PDF, `pdf_to_png` și BOM în Excel (`export_bom_xlsx`). `scripts/exemplu_ansamblu.py` arată tot lanțul și e testat.
 3. Întreabă de limitele atelierului dacă nu le știi: laser (foaie și grosime maximă), abkant, ce se face la strung / freză și ce se cumpără. Ele decid cum împarți piesele.
 4. Reține regulile utilizatorului din conversație (de ex. „nu exporta DXF până la final”, „nu atinge proiectul X”) și respectă-le până le schimbă el.
 
@@ -21,7 +21,8 @@ Lucrezi pe calculatorul utilizatorului (Windows) prin comenzi PowerShell și fi�
 - Unitățile API sunt **centimetri**. Funcțiile din bibliotecă primesc mm; expresiile text pot fi `"15 mm"`.
 - Pune `inv.SilentOperation = True` la început și `False` la final (în `finally`), ca să nu apară dialoguri.
 - Rulează scripturile lungi în fundal (`Start-Process python -ArgumentList "x.py" -WindowStyle Hidden`) și urmărește log-ul. O comandă PowerShell are timp limitat; sarcinile lungi se verifică periodic.
-- Un fișier deschis în Inventor nu poate fi suprascris cu `SaveAs`: închide-l întâi (`doc.Close(True)` = fără salvare).
+- Un fișier deschis în Inventor nu poate fi suprascris cu `SaveAs`: folosește `save_as(doc, cale)` din bibliotecă, care îl închide întâi.
+- Ține o listă cu documentele create și închide-le în `finally`, în ordine inversă (desene, ansambluri, piese). Un ansamblu rămas deschis ține piesele încărcate, iar rularea următoare eșuează la `SaveAs`.
 - Valorile enumerărilor (tipuri de documente, operații, orientări de vedere) le găsești în API Help sau citind type library-ul Inventor cu `pythoncom`.
 
 ## 3. Reguli de modelare
@@ -30,12 +31,13 @@ Lucrezi pe calculatorul utilizatorului (Windows) prin comenzi PowerShell și fi�
 - Piesele tăiate la laser (inclusiv platbanda și plăcile groase) se fac ca **Sheet Metal**, ca să aibă desfășurată și DXF.
 - Completează iProperties: Part Number, Description, material, observații în Comments. Din ele ies BOM-ul și indicatorul.
 - Piesele cumpărate: model simplificat + BOM Structure = **Purchased**.
-- După orice modificare de geometrie: **verifică interferențele** (`AnalyzeInterference`) în toate pozițiile de funcționare (comandă parametrii de mișcare) și raportează rezultatul.
+- După orice modificare de geometrie: **verifică interferențele** (`interferences(cd)`; listă goală = fără interferențe) în toate pozițiile de funcționare (comandă parametrii de mișcare) și raportează rezultatul.
 - Ce schimbi doar pentru vizualizare (culori, piese ascunse) nu se salvează: închide ansamblul fără salvare și spune-i utilizatorului să facă la fel.
 
 ## 4. Desene de execuție
 
-- Șablonul `ISO.idw`. Vederi: bază + proiectate, secțiuni pentru interior, detalii pentru canale mici.
+- Șablonul `ISO.idw`. Vederi: bază + proiectate (`add_views`), secțiuni pentru interior, detalii pentru canale mici. La ansambluri, `add_parts_list` pune lista de piese din BOM.
+- `add_views` nu pune cote: cotele le adaugi tu, separat, după regulile de mai jos.
 - Cotează după fabricație și funcție, nu după cum ai modelat. Regulile complete: `references/cotare.md`. Toleranțe, ajustaje, rugozitate: `references/tolerante.md`.
 - Piese strunjite: diametre cu toleranță pe secțiune, canale de pană și inele elastice complet cotate (`references/piese_strunjite.md`). Notează „se prelucrează după sudare” unde e cazul.
 - **După export, verifică fiecare PDF ca imagine** (`pdf_to_png` din bibliotecă, cu PyMuPDF, pe calculatorul utilizatorului; apoi te uiți la fiecare PNG). Plasarea automată suprapune uneori texte sau ia cote de pe muchia greșită; corectează și exportă din nou.
@@ -45,7 +47,7 @@ Lucrezi pe calculatorul utilizatorului (Windows) prin comenzi PowerShell și fi�
 
 - DXF-ul se exportă din **desfășurată**, pe straturi separate (contur, contur interior, îndoiri). Funcția `export_flat_dxf` din bibliotecă face asta. Reguli de proiectare pentru tablă: `references/tabla_laser.md`.
 - Numele DXF: cod piesă + grosime (+ cantitate), de ex. `P06_6mm_x8.dxf`.
-- BOM-ul util pentru atelier are foi separate: rezumat de comandă, profile (lungime totală + plan de tăiere pe bare de 6 m, cu tăietura de 2–3 mm), tablă pe grosimi (m² și kg), semifabricate cu adaosuri, piese cumpărate, organe de asamblare, lista completă de piese.
+- `export_bom_xlsx` scrie BOM-ul de bază (poziție, cod, denumire, material, bucăți, masă). BOM-ul util pentru atelier are foi separate: rezumat de comandă, profile (lungime totală + plan de tăiere pe bare de 6 m, cu tăietura de 2–3 mm), tablă pe grosimi (m² și kg), semifabricate cu adaosuri, piese cumpărate, organe de asamblare, lista completă de piese.
 
 ## 6. Comunicarea cu utilizatorul
 

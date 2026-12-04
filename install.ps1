@@ -12,7 +12,9 @@ param(
     [switch]$Test,
     [switch]$Auto
 )
-$ErrorActionPreference = "Stop"
+# "Continue": in Windows PowerShell 5.1, cu iesirea redirectionata, orice mesaj pe stderr al unui program extern
+# (de ex. anuntul pip despre o versiune noua) ar opri scriptul daca ar fi "Stop". Rezultatele se verifica explicit.
+$ErrorActionPreference = "Continue"
 $Kit = Split-Path -Parent $MyInvocation.MyCommand.Path
 function Ok($m)   { Write-Host "  [OK]   $m" -ForegroundColor Green }
 function Warn($m) { Write-Host "  [!]    $m" -ForegroundColor Yellow }
@@ -37,15 +39,13 @@ else {
 }
 
 Step "3. Biblioteci Python"
-& python -m pip install --upgrade pywin32 | Out-Null
+& python -m pip install --upgrade pywin32 2>&1 | Out-Null
 & python -c "import win32com.client" 2>$null
 if ($LASTEXITCODE -eq 0) { Ok "pywin32 instalat" } else { Warn "pywin32 nu s-a putut instala"; exit 1 }
 if (Ask "Instalez si bibliotecile optionale (pillow, openpyxl, pypdf, pymupdf) pentru imagini, Excel si PDF?") {
-    & python -m pip install --upgrade pillow openpyxl pypdf pymupdf | Out-Null
-    $ErrorActionPreference = "Continue"   # avertismentele Python pe stderr nu trebuie sa opreasca scriptul
+    & python -m pip install --upgrade pillow openpyxl pypdf pymupdf 2>&1 | Out-Null
     & python -c "import PIL, openpyxl, pypdf, pymupdf" 2>$null
-    $ok = ($LASTEXITCODE -eq 0); $ErrorActionPreference = "Stop"
-    if ($ok) { Ok "pillow, openpyxl, pypdf, pymupdf instalate" } else { Warn "Unele biblioteci optionale nu s-au instalat" }
+    if ($LASTEXITCODE -eq 0) { Ok "pillow, openpyxl, pypdf, pymupdf instalate" } else { Warn "Unele biblioteci optionale nu s-au instalat" }
 }
 
 Step "4. Git"
@@ -59,23 +59,25 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
 
 Step "5. Structura de proiect"
 foreach ($d in "_scripts","Piese","Ansambluri","Achizitionate","Desene\PDF","Documentatie") {
-    New-Item -ItemType Directory -Force -Path (Join-Path $ProjectDir $d) | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $ProjectDir $d) -ErrorAction Stop | Out-Null
 }
 Ok "Structura de proiect: $ProjectDir"
 # Fisierele din _scripts se copiaza doar daca lipsesc: biblioteca poate fi extinsa in proiect si nu trebuie suprascrisa.
-foreach ($f in "inventor_lib.py","exemplu_placa.py") {
+foreach ($f in "inventor_lib.py","exemplu_placa.py","exemplu_ansamblu.py") {
     $src = Join-Path $Kit "lucru-cu-claude\exemple\$f"
     $dst = Join-Path $ProjectDir "_scripts\$f"
-    if (-not (Test-Path $dst)) { Copy-Item $src $dst; Ok "Copiat _scripts\$f" }
+    if (-not (Test-Path $dst)) { Copy-Item $src $dst -ErrorAction Stop; Ok "Copiat _scripts\$f" }
     elseif ((Get-FileHash $src).Hash -eq (Get-FileHash $dst).Hash) { Ok "_scripts\$f exista deja (identic cu kitul)" }
     else { Warn "_scripts\$f exista deja si difera de kit - NU l-am suprascris. Versiunea din kit: $src" }
 }
 
 if ($Test) {
-    Step "6. Test (porneste Inventor daca e inchis, dureaza ~1-2 minute)"
+    Step "6. Test complet: piese, ansamblu, interferente, desene PDF, BOM (porneste Inventor daca e inchis, ~1-3 minute)"
     Push-Location (Join-Path $ProjectDir "_scripts")
     $env:PYTHONIOENCODING = "utf-8"
-    & python exemplu_placa.py
+    try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }   # diacriticele din mesajele testului
+    & python exemplu_ansamblu.py
+    if ($LASTEXITCODE -eq 0) { Ok "Testul cu Inventor a mers (rezultatele sunt in $env:TEMP\exemplu_ansamblu)" } else { Warn "Testul cu Inventor a esuat - vezi mesajele de mai sus" }
     Pop-Location
 }
 
@@ -90,6 +92,6 @@ Write-Host @"
          $(Join-Path $Kit 'kit\proiectare-inventor.skill')
   5. Optional: activeaza 'Computer use' in setarile aplicatiei desktop.
   6. Scrie-i lui Claude, de exemplu:
-         'Ruleaza _scripts\exemplu_placa.py din folderul de proiect si arata-mi rezultatul.'
+         'Ruleaza _scripts\exemplu_ansamblu.py din folderul de proiect si arata-mi desenele.'
   Detalii: lucru-cu-claude\README.md
 "@
