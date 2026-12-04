@@ -40,8 +40,12 @@ Step "3. Biblioteci Python"
 & python -m pip install --upgrade pywin32 | Out-Null
 & python -c "import win32com.client" 2>$null
 if ($LASTEXITCODE -eq 0) { Ok "pywin32 instalat" } else { Warn "pywin32 nu s-a putut instala"; exit 1 }
-if (Ask "Instalez si bibliotecile optionale (pillow, openpyxl, pypdf) pentru imagini, Excel si PDF?") {
-    & python -m pip install --upgrade pillow openpyxl pypdf | Out-Null; Ok "pillow, openpyxl, pypdf instalate"
+if (Ask "Instalez si bibliotecile optionale (pillow, openpyxl, pypdf, pymupdf) pentru imagini, Excel si PDF?") {
+    & python -m pip install --upgrade pillow openpyxl pypdf pymupdf | Out-Null
+    $ErrorActionPreference = "Continue"   # avertismentele Python pe stderr nu trebuie sa opreasca scriptul
+    & python -c "import PIL, openpyxl, pypdf, pymupdf" 2>$null
+    $ok = ($LASTEXITCODE -eq 0); $ErrorActionPreference = "Stop"
+    if ($ok) { Ok "pillow, openpyxl, pypdf, pymupdf instalate" } else { Warn "Unele biblioteci optionale nu s-au instalat" }
 }
 
 Step "4. Git"
@@ -57,9 +61,15 @@ Step "5. Structura de proiect"
 foreach ($d in "_scripts","Piese","Ansambluri","Achizitionate","Desene\PDF","Documentatie") {
     New-Item -ItemType Directory -Force -Path (Join-Path $ProjectDir $d) | Out-Null
 }
-Copy-Item (Join-Path $Kit "lucru-cu-claude\exemple\inventor_lib.py")   (Join-Path $ProjectDir "_scripts") -Force
-Copy-Item (Join-Path $Kit "lucru-cu-claude\exemple\exemplu_placa.py")  (Join-Path $ProjectDir "_scripts") -Force
-Ok "Creat: $ProjectDir (cu _scripts\inventor_lib.py si exemplu_placa.py)"
+Ok "Structura de proiect: $ProjectDir"
+# Fisierele din _scripts se copiaza doar daca lipsesc: biblioteca poate fi extinsa in proiect si nu trebuie suprascrisa.
+foreach ($f in "inventor_lib.py","exemplu_placa.py") {
+    $src = Join-Path $Kit "lucru-cu-claude\exemple\$f"
+    $dst = Join-Path $ProjectDir "_scripts\$f"
+    if (-not (Test-Path $dst)) { Copy-Item $src $dst; Ok "Copiat _scripts\$f" }
+    elseif ((Get-FileHash $src).Hash -eq (Get-FileHash $dst).Hash) { Ok "_scripts\$f exista deja (identic cu kitul)" }
+    else { Warn "_scripts\$f exista deja si difera de kit - NU l-am suprascris. Versiunea din kit: $src" }
+}
 
 if ($Test) {
     Step "6. Test (porneste Inventor daca e inchis, dureaza ~1-2 minute)"

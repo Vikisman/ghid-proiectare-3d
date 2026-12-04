@@ -45,6 +45,7 @@ Claude rulează pe partea lui un mediu Linux cu unelte pe care le folosește pen
 | openpyxl | Fișiere Excel (BOM) |
 | pypdf | Unirea PDF-urilor într-un singur fișier |
 | poppler (pdftoppm) | Transformă PDF-ul în imagine, ca Claude să verifice desenul |
+| PyMuPDF (pymupdf) | Același lucru, direct pe calculatorul tău (funcția `pdf_to_png` din `inventor_lib.py`) |
 | LibreOffice | Verificarea formulelor din Excel |
 
-Dacă vrei să le rulezi și tu local: `pip install pillow openpyxl pypdf`.
+Dacă vrei să le rulezi și tu local: `pip install pillow openpyxl pypdf pymupdf` (le instalează și `install.ps1`).

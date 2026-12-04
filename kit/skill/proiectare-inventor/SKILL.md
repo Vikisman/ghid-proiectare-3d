@@ -38,7 +38,7 @@ Lucrezi pe calculatorul utilizatorului (Windows) prin comenzi PowerShell și fi�
 - Șablonul `ISO.idw`. Vederi: bază + proiectate, secțiuni pentru interior, detalii pentru canale mici.
 - Cotează după fabricație și funcție, nu după cum ai modelat. Regulile complete: `references/cotare.md`. Toleranțe, ajustaje, rugozitate: `references/tolerante.md`.
 - Piese strunjite: diametre cu toleranță pe secțiune, canale de pană și inele elastice complet cotate (`references/piese_strunjite.md`). Notează „se prelucrează după sudare” unde e cazul.
-- **După export, verifică fiecare PDF ca imagine** (de ex. `pdftoppm` → PNG, apoi te uiți la el). Plasarea automată suprapune uneori texte sau ia cote de pe muchia greșită; corectează și exportă din nou.
+- **După export, verifică fiecare PDF ca imagine** (`pdf_to_png` din bibliotecă, cu PyMuPDF, pe calculatorul utilizatorului; apoi te uiți la fiecare PNG). Plasarea automată suprapune uneori texte sau ia cote de pe muchia greșită; corectează și exportă din nou.
 - Pentru piese care lucrează împreună cu joc sau ajustaj, oferă și un desen de ansamblu cu secțiune, listă de piese și notele de funcționare.
 
 ## 5. Tablă, DXF, BOM

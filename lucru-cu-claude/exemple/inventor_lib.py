@@ -106,3 +106,21 @@ def export_pdf(drawing_doc, path):
 
 def mass_kg(doc):
     return D(doc.ComponentDefinition).MassProperties.Mass
+
+
+def pdf_to_png(pdf_path, out_dir=None, dpi=150):
+    """Transformă fiecare pagină a unui PDF în PNG (pentru verificarea vizuală a desenelor).
+
+    Necesită `pip install pymupdf`. Întoarce lista fișierelor PNG create.
+    """
+    import pymupdf
+    out_dir = out_dir or os.path.dirname(os.path.abspath(pdf_path))
+    os.makedirs(out_dir, exist_ok=True)
+    base = os.path.splitext(os.path.basename(pdf_path))[0]
+    files = []
+    with pymupdf.open(pdf_path) as pdf:
+        for i, page in enumerate(pdf, 1):
+            f = os.path.join(out_dir, f"{base}_p{i}.png")
+            page.get_pixmap(dpi=dpi).save(f)
+            files.append(f)
+    return files
