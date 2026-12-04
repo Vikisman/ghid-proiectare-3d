@@ -13,7 +13,7 @@ Kitul pregătește un calculator nou ca să lucrezi în Autodesk Inventor împre
 
 Cu Git:
 ```powershell
-git clone https://github.com/OanceaPetruVictor/ghid-proiectare-3d.git
+git clone https://github.com/Vikisman/ghid-proiectare-3d.git
 cd ghid-proiectare-3d
 ```
 Sau de pe GitHub: **Code → Download ZIP**, apoi dezarhivează.

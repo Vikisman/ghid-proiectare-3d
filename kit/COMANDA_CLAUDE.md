@@ -5,7 +5,7 @@ Copiază textul de mai jos și trimite-l lui Claude (aplicația desktop, cu acce
 ```text
 Instalează-mi pe calculatorul ăsta kitul „Ghid proiectare 3D” pentru Autodesk Inventor. Lucrează singur, pas cu pas, folosind PowerShell:
 
-1. Descarcă repository-ul https://github.com/OanceaPetruVictor/ghid-proiectare-3d în folderul Documents\ghid-proiectare-3d (cu `git clone` dacă Git e instalat; altfel descarcă și dezarhivează https://github.com/OanceaPetruVictor/ghid-proiectare-3d/archive/refs/heads/main.zip).
+1. Descarcă repository-ul https://github.com/Vikisman/ghid-proiectare-3d în folderul Documents\ghid-proiectare-3d (cu `git clone` dacă Git e instalat; altfel descarcă și dezarhivează https://github.com/Vikisman/ghid-proiectare-3d/archive/refs/heads/main.zip).
 2. Din folderul descărcat rulează:
    `powershell -ExecutionPolicy Bypass -File .\install.ps1 -Auto -Test`
    Scriptul verifică Inventor, instalează Python, Git și pywin32 dacă lipsesc, creează pe Desktop folderul Proiecte_Inventor și testează legătura cu Inventor (creează o placă exemplu și exportă DXF). Testul poate dura 1–2 minute, cât pornește Inventor; rulează-l în fundal și urmărește rezultatul dacă ai limită de timp la comenzi.
